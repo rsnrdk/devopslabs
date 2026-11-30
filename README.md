@@ -2,11 +2,34 @@
 
 Невеликий застосунок на Nest.js для лабораторних робіт з DevOps.
 
-| ЛР | Тема | Де лежить |
-|---|---|---|
-| 3 | Розгортання в Kubernetes (minikube) | [`k8s/`](k8s) |
-| 4 | Пакування в Helm-чарт | [`charts/nest-devops/`](charts/nest-devops) |
-| 5 | GitOps з Argo CD | [`bootstrap/`](bootstrap), [`argocd-apps/`](argocd-apps) |
+| ЛР | Тема | Де лежить | Звіт |
+|---|---|---|---|
+| 3 | Розгортання в Kubernetes (minikube) | [`k8s/`](k8s) | [`docs/lab3-report.md`](docs/lab3-report.md) |
+| 4 | Пакування в Helm-чарт | [`charts/nest-devops/`](charts/nest-devops) | [`docs/lab4-report.md`](docs/lab4-report.md) |
+| 5 | GitOps з Argo CD | [`bootstrap/`](bootstrap), [`argocd-apps/`](argocd-apps) | лайв-демонстрація на захисті |
+
+## Підготовка до запуску
+
+Потрібно: Docker Desktop, minikube, kubectl, helm, а для ЛР-5 ще CLI `argocd`. Це консольні утиліти; Docker Desktop має бути запущений.
+
+```bash
+minikube start --driver=docker
+minikube addons enable metrics-server
+minikube addons enable ingress
+kubectl get pods -A          # дочекатися, поки все буде Running
+```
+
+### Лаби займають один namespace
+
+Усі три лаби розгортають **ті самі об'єкти** з тими самими іменами в namespace `nest-devops`. Одночасно може бути розгорнута лише одна. Перед наступною лабою попередню прибирають:
+
+| Що зараз розгорнуто | Як прибрати |
+|---|---|
+| ЛР-3 (`kubectl apply -f k8s/`) | `kubectl delete -f k8s/` |
+| ЛР-4 (Helm-реліз) | `helm uninstall nest-devops -n nest-devops` |
+| ЛР-5 (Argo CD) | `kubectl delete -f bootstrap/root-app.yaml`, потім `kubectl delete namespace nest-devops` |
+
+Інакше `helm install` впаде (об'єкти вже існують і не належать Helm), а `kubectl apply` почне «битися» з Argo CD, який з `selfHeal: true` повертатиме свою версію.
 
 ## Застосунок
 
@@ -72,7 +95,7 @@ minikube addons enable ingress
 
 ### Образ у кластері
 
-Образ або публікується в GHCR, або завантажується прямо в minikube:
+Образи `1.0.0` і `1.1.0` опубліковані в GHCR як публічний пакет, тож кластер завантажує їх сам. Без доступу до реєстру образ можна зібрати локально (див. «Образи» вище) і завантажити прямо в minikube:
 
 ```bash
 minikube image load ghcr.io/rsnrdk/nest-devops:1.0.0
@@ -364,6 +387,10 @@ argocd account update-password
 
 Якщо репозиторій приватний: `argocd repo add https://github.com/rsnrdk/devopslabs.git --username <user> --password <token>`.
 
+Нотатки для Windows:
+- CLI ставиться через `winget install argoproj.argocd`. Якщо після цього `argocd` «не розпізнано», папку `%LOCALAPPDATA%\Microsoft\WinGet\Packages\argoproj.argocd_Microsoft.Winget.Source_8wekyb3d8bbwe` треба додати в PATH.
+- `kubectl port-forward` час від часу обривається. Тримай його в окремому вікні й перезапускай, якщо інтерфейс перестав відповідати.
+
 ### 3. Підключення застосунку
 
 ```bash
@@ -393,6 +420,8 @@ git push
 Argo CD перевіряє Git приблизно раз на 3 хвилини. Щоб не чекати, можна натиснути **Refresh** в інтерфейсі або виконати `argocd app get nest-devops --refresh`. Після синхронізації сторінка показує `v1.2.0`.
 
 ### 5. Дрейф, Health і відкат
+
+Поточний стан у Git після першого прогону демонстрації: `image.tag: "1.1.0"`, `selfHeal: true` (див. `git log`). Щоб показати крок a) з самого початку, спершу поверни в `argocd-apps/nest-devops.yaml` `selfHeal: false`, закоміть і запуш.
 
 ```bash
 # a) ручна зміна при selfHeal: false -> OutOfSync, кластер лишається зміненим
